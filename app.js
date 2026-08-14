@@ -10,36 +10,36 @@
   const KEY = "cairn.v1";
   const REST_SECONDS = 120;
   // Adaptive rest by movement (seconds) — compounds longer, isolation shorter; deconditioned/no-aerobic-base so err generous
-  const REST_LOWER = ["leg_press", "goblet_squat", "db_rdl", "good_morning"];
-  const REST_ISO = ["bicep_curl", "hammer_curl", "cable_curl", "tricep_pushdown", "overhead_tricep_extension", "lateral_raise", "calf_raise", "seated_calf_raise"];
+  const REST_LOWER = ["leg_press", "hack_squat", "goblet_squat", "db_rdl", "good_morning", "hip_thrust"];
+  const REST_ISO = ["bicep_curl", "hammer_curl", "cable_curl", "preacher_curl", "tricep_pushdown", "overhead_tricep_extension", "lateral_raise", "cable_lateral_raise", "calf_raise", "seated_calf_raise", "leg_extension", "seated_leg_curl", "face_pull", "hip_abduction"];
   const REST_CORE = ["suitcase_carry", "pallof_press"];
   function restMult() { return store.restPref === "short" ? 0.75 : store.restPref === "long" ? 1.3 : 1; }
   function restFor(exId) { if (exId === "bike_finisher") return 0; const base = REST_LOWER.includes(exId) ? 150 : REST_ISO.includes(exId) ? 90 : REST_CORE.includes(exId) ? 90 : 120; return Math.round(base * restMult() / 5) * 5; }
 
-  // Smart warm-up (Marcus's spec) — adapts to the day + any flagged joint. Floor drills swapped for standing (no-floor rule).
+  // Smart warm-up (Marcus's spec, Phase 2) — same every session, no decisions. Adapts only to a flagged joint.
+  // The cable external rotation is NOT optional: it is the shoulder insurance policy. Floor drills swapped
+  // for standing (no-floor rule).
   const WARMUP = {
-    aero: {
-      monday: "8 min bike, easy — you can hold a full conversation.",
-      wednesday: "5 min bike easy, then swing the arms into the drills.",
-      saturday: "8 min bike easy — primes the hips with no ankle impact."
-    },
-    drills: {
-      monday: ["Bodyweight box squats to a bench × 10", "Leg swings, front-to-back × 10 each side", "Ankle rocks (knee to wall) × 10 each side", "Band pull-aparts × 15"],
-      wednesday: ["Band pull-aparts × 15", "Shoulder pass-throughs (band or dowel) × 10", "Wall slides × 10", "Bodyweight squats × 8"],
-      saturday: ["Standing cat-cow (hands on thighs, round then arch) × 8", "Hip hinge rehearsal with a dowel × 10", "Standing wall hip-hinge with a glute squeeze × 10", "Leg swings, front-to-back × 10 each side", "Band pull-aparts × 15"]
-    },
+    aero: "5 min easy on the bike, treadmill or rower — you can hold a full conversation the whole time.",
+    drills: [
+      "Cable external rotation × 15 each side — very light, elbow pinned to the ribs. Non-negotiable, every session.",
+      "Band pull-aparts × 15",
+      "Wall slides × 10 — stop where the shoulder is happy, never force overhead",
+      "Leg swings, front-to-back × 10 each side",
+      "One light ramp set on the leg press, one on the chest press — half your working weight, easy reps."
+    ],
     flatfeet: "Flat feet: short-foot drill — lift the arch and grip the floor, 10s × 3. Keep the arch braced through squats, carries and calf raises.",
     joint: {
       Back: { drills: ["Standing cat-cow × 10 slow", "Standing thoracic rotations × 8 each side", "Standing anti-extension brace — hands on a wall, ribs down, slow knee march, don't let the low back arch × 8 each side"], cue: "Ease load 10-15% on rows and pulldowns today — don't chase weight." },
       Knee: { drills: ["Ankle rocks (knee to wall) × 10 each side", "Bodyweight box squats to a bench × 12", "Standing quad and hip-flexor stretch, 20s each side"], cue: "Keep squat and leg-press range pain-free — stop short of any pinch." },
       Ankle: { drills: ["Ankle circles × 10 each way, each foot", "Slow calf raises × 12"], cue: "Watch foot position on calf raises and carries — don't let the arch collapse." },
-      Shoulder: { drills: ["Band pull-aparts × 20", "Shoulder pass-throughs × 12", "Wall slides × 12", "Band external rotations × 12 each side"], cue: "Drop to lighter dumbbells on presses today — clean reps over load." }
+      Shoulder: { drills: ["Band pull-aparts × 20", "Wall slides × 12", "Band external rotations × 12 each side, second round"], cue: "Chest press only if it's pain-free — otherwise pull today and press next time. Nothing overhead, ever." }
     }
   };
   function warmupFor(day, session) {
     const flagged = session.feel === "joints" && session.joint ? session.joint : null;
-    const aero = (WARMUP.aero[day] || WARMUP.aero.monday) + (flagged ? ` Add 3 easy minutes for the ${flagged.toLowerCase()}.` : "");
-    let drills = (WARMUP.drills[day] || []).slice(), cue = "";
+    const aero = WARMUP.aero + (flagged ? ` Add 3 easy minutes for the ${flagged.toLowerCase()}.` : "");
+    let drills = WARMUP.drills.slice(), cue = "";
     if (flagged && WARMUP.joint[flagged]) { drills = drills.concat(WARMUP.joint[flagged].drills); cue = WARMUP.joint[flagged].cue; }
     const list = drills.map(d => `<li>${d}</li>`).join("");
     return `<p class="warm__aero">${aero}</p><ul class="warm__list">${list}</ul><p class="warm__cue">${WARMUP.flatfeet}</p>${cue ? `<p class="warm__cue" style="color:var(--acc)">${cue}</p>` : ""}`;
@@ -86,6 +86,7 @@
     consolidate: "Nailed it once. Do it again at this weight, then we go up. Prove it twice.",
     hold_grind: "Reps were there but you were grinding. Hold — get it crisp before we load.",
     bump_load: "Clean last week, all reps. Up a step. Earn it.",
+    layoff: "Been a while on this one. Back to 80% — the muscle remembers, the tendons don't. You'll have it back in two sessions.",
     resume_joints: "Joints had their day. Back to where you were.",
     resume_deload: "Deload's done — back to your working weight. No need to re-earn it."
   };
@@ -161,11 +162,20 @@
     return { key: k, session: s.sessions[k] };
   }
 
-  // ---------- day routing ----------
-  function isTrainingDay() { const d = new Date().getDay(); return d === 1 || d === 3 || d === 6; }
+  // ---------- training cadence ----------
+  // Phase 2: there are NO named training days. He trains when he trains; the floor is 2 sessions
+  // a week, 3 is a good week. So "are you due?" is a question about the gap, not about the calendar.
+  const DUE_GAP_DAYS = 3;
+  function daysSinceLastSession() {
+    const done = Object.values(store.sessions || {}).filter(isDone).sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (!done.length) return Infinity;
+    return Math.floor((Date.now() - new Date(done[0].date).getTime()) / 86400000);
+  }
+  function isTrainingDue() { return daysSinceLastSession() >= DUE_GAP_DAYS; }
   // ---------- session rotation (calendar-independent flexibility) ----------
+  // Keys are legacy slot IDs, NOT calendar days — never show them to the user. See data/program.js.
   const ROTATION = ["monday", "wednesday", "saturday"];
-  const DAY_SHORT = { monday: "Lower", wednesday: "Upper", saturday: "Hinge" };
+  const DAY_SHORT = { monday: "Full body A", wednesday: "Full body B", saturday: "Full body C" };
   let dayPick = null; // transient: the session chosen on the start card, overrides the rotation default
   function lastCompletedDay() {
     const done = Object.values(store.sessions || {}).filter(isDone)
@@ -290,12 +300,24 @@
     tabbar.querySelectorAll(".tab").forEach(b => b.classList.toggle("is-active", b.dataset.tab === active));
   }
 
+  // 4.8 — navigation direction + scroll memory. Screens used to all arrive with the same fade and
+  // every render slammed you back to the top, including the ones that are just a data refresh after
+  // logging a set. Forward pushes in, back slides out, tabs cross-fade, and an in-place refresh
+  // doesn't animate or move at all.
+  let navDir = null;                  // "fwd" | "back" | "flat" | null (infer from the view key)
+  let lastKey = null;                 // what render() drew last, so a view change is detectable
+  const scrollMem = new Map();
+  const viewKey = (v) => [v.name, v.idx, v.exId, v.key].filter(x => x != null).join(":");
+
   function go(v, pushHistory = true) {
+    scrollMem.set(viewKey(view), window.scrollY || window.pageYOffset || 0);
+    navDir = "fwd";
     view = v;
     if (pushHistory) history.pushState({ v: v.name }, "");
     render();
   }
   window.addEventListener("popstate", () => {
+    navDir = "back";
     // step back one logical level
     if (view.name === "exercise" || view.name === "finish") { view = { name: "train" }; render(); }
     else if (view.name === "progress" || view.name === "sessionEdit" || view.name === "bwEdit" || view.name === "moveEdit" || view.name === "mobility" || view.name === "settings" || view.name === "restore") { view = view.back || { name: "home" }; render(); }
@@ -305,7 +327,15 @@
 
   // ---------- render dispatch ----------
   function render() {
-    screen.classList.remove("fade"); void screen.offsetWidth; screen.classList.add("fade");
+    const key = viewKey(view), samePage = key === lastKey;
+    // Several call sites change the view and call render() straight out without going through go()
+    // (finishing a session, exiting the guided runner, onboarding). Infer "fwd" for those from the
+    // key change rather than trusting every call site to remember.
+    const dir = navDir || (samePage ? null : "flat");
+    navDir = null; lastKey = key;
+    const held = window.scrollY || window.pageYOffset || 0;
+    screen.classList.remove("nav-fwd", "nav-back", "nav-flat");
+    if (dir) { void screen.offsetWidth; screen.classList.add("nav-" + dir); }
     if (view.name === "home") { setTabbar("home", false); renderHome(); }
     else if (view.name === "train") { setTabbar("train", false); renderTrain(); }
     else if (view.name === "exercise") { setTabbar("train", false); renderExercise(view.idx); }
@@ -318,7 +348,9 @@
     else if (view.name === "restore") { setTabbar("home", false); renderRestore(); }
     else if (view.name === "guided") { setTabbar(null, true); renderGuided(); }
     else if (view.name === "finish") { setTabbar(null, true); renderFinish(); }
-    window.scrollTo(0, 0);
+    if (dir === "back") window.scrollTo(0, scrollMem.get(key) || 0);
+    else if (dir) window.scrollTo(0, 0);
+    else window.scrollTo(0, held);   // in-place refresh (a set logged, a weigh-in saved) — don't move the page
   }
 
   // ---------- HOME ----------
@@ -423,22 +455,32 @@
     const btn = document.getElementById("log-move"); if (!btn) return;
     btn.addEventListener("click", () => {
       const box = document.getElementById("move-form"); box.hidden = false; btn.hidden = true;
-      let selType = "Run", yday = false;
+      let selType = "Run", picked = ymdLocal(new Date());
+      const floor = new Date(); floor.setFullYear(floor.getFullYear() - 1);
       box.innerHTML = `
         <div class="pick" id="move-types" style="flex-wrap:wrap">${MOVE_TYPES.map(t => `<button class="pick__chip ${t === selType ? "is-sel" : ""}" data-mt="${t}" style="flex:0 0 auto">${t}</button>`).join("")}</div>
-        <div style="display:flex;gap:12px;align-items:center;margin-top:12px"><input class="stepper__f" id="move-min" inputmode="numeric" placeholder="min" style="width:96px;text-align:left;font-size:26px"><span class="stepper__u" style="width:auto">min</span><button class="feel__opt" id="move-yday" style="width:auto;padding:11px 18px">Yesterday</button><button class="btn btn--solid" id="move-save" style="width:auto;padding:12px 24px">Save</button></div>
-        <input class="note" id="move-note" placeholder="Note (optional)" style="min-height:auto;margin-top:10px">`;
-      box.querySelectorAll("[data-mt]").forEach(b => b.addEventListener("click", () => { selType = b.dataset.mt; box.querySelectorAll("[data-mt]").forEach(x => x.classList.toggle("is-sel", x.dataset.mt === selType)); }));
-      // 4.7 — backdate to yesterday without a full date picker
-      document.getElementById("move-yday").addEventListener("click", (e) => { yday = !yday; e.currentTarget.classList.toggle("is-sel", yday); });
+        <div style="display:flex;gap:12px;align-items:center;margin-top:12px">
+          <input class="stepper__f" id="move-min" inputmode="numeric" placeholder="min" style="width:88px;text-align:left;font-size:26px"><span class="stepper__u" style="width:auto">min</span>
+          <label class="datefield" for="move-date"><span class="datefield__l" id="move-date-l">${dayLabel(picked)}</span><span class="datefield__c">▾</span><input type="date" id="move-date" value="${picked}" max="${ymdLocal(new Date())}" min="${ymdLocal(floor)}"></label>
+        </div>
+        <input class="note" id="move-note" placeholder="Note (optional)" style="min-height:auto;margin-top:10px">
+        <button class="btn btn--solid" id="move-save" style="margin-top:12px">Save</button>`;
+      box.querySelectorAll("[data-mt]").forEach(b => b.addEventListener("click", () => { selType = b.dataset.mt; buzz(10); box.querySelectorAll("[data-mt]").forEach(x => x.classList.toggle("is-sel", x.dataset.mt === selType)); }));
+      // 4.8 — full date picker. Native control, styled label on top: it reads "Today" / "Yesterday" /
+      // "Sat 9 Aug" rather than a raw date string, so backdating a swim from last week is one tap.
+      const dfIn = document.getElementById("move-date");
+      dfIn.addEventListener("change", () => {
+        if (!dfIn.value) { dfIn.value = picked; return; }
+        picked = dfIn.value; buzz(10);
+        document.getElementById("move-date-l").textContent = dayLabel(picked);
+      });
       document.getElementById("move-save").addEventListener("click", () => {
         const min = parseInt(document.getElementById("move-min").value, 10);
         if (!min || min < 1 || min > 600) return;
         const note = document.getElementById("move-note").value.trim();
-        const dt = new Date(); if (yday) dt.setDate(dt.getDate() - 1);
         store.movement = store.movement || [];
-        store.movement.push({ date: dt.toISOString(), type: selType, minutes: min, note });
-        save(store); render();
+        store.movement.push({ date: dateFromYmd(picked).toISOString(), type: selType, minutes: min, note });
+        buzz(); save(store); render();
       });
       document.getElementById("move-min").focus();
     });
@@ -553,7 +595,7 @@
     const volBars = d.weeks.map(w => `<i class="${w.vol > 0 ? "on" : ""}" style="height:${Math.max(6, (w.vol / maxVol) * 100)}%"></i>`).join("");
     const showCells = d.weeks.map(w => { const lv = w.sess >= 3 ? "l3" : w.sess === 2 ? "l2" : w.sess === 1 ? "l1" : ""; return Array.from({ length: 3 }, (_, i) => `<span class="weeks__cell ${i < w.sess ? lv : ""}"></span>`).join(""); }).join("");
     const moveMin = (store.movement || []).reduce((a, m) => a + (+m.minutes || 0), 0);
-    const wkLabel = store.started ? ` · Wk ${programWeek()}${programWeek() <= 6 ? "/6" : ""}` : "";
+    const wkLabel = store.started ? ` · Wk ${programWeek()}` : "";
 
     screen.innerHTML = `
       <div class="home__top"><span class="home__brand">Cairn</span><span class="kicker">${fmtDate(new Date().toISOString())}${wkLabel}</span></div>
@@ -595,9 +637,9 @@
       </div>
 
       <div class="nh-sect">
-        <div class="nh-shead"><span class="l">Showing up</span><span class="r">${store.started ? `${phaseName()} · Wk ${programWeek()}${programWeek() <= 6 ? " of 6" : ""}` : phaseName()}</span></div>
+        <div class="nh-shead"><span class="l">Showing up</span><span class="r">${store.started ? `${phaseName()} · Wk ${programWeek()}` : phaseName()}</span></div>
         <div class="weeks">${showCells}</div>
-        <p class="nh-showline"><b>${d.thisWeek} of 3</b> this week · <b>${d.thisMonth} sessions</b> this month</p>
+        <p class="nh-showline"><b>${d.thisWeek} this week</b> — 2 is the floor, 3 is a good week · <b>${d.thisMonth}</b> this month</p>
       </div>
 
       <div class="nh-sect">
@@ -902,7 +944,7 @@
         <img class="brandmark" src="icons/cairn-outline.png" alt="" />
         <p class="finish__k">Cairn</p>
         <h1 class="finish__h">Welcome.</h1>
-        <p class="finish__sub">Six weeks, three days a week — you, Faisal and Yazan. The app is your coach: it picks your weights, watches your joints, and moves you up only when you've earned it. Log honest and it adapts.</p>
+        <p class="finish__sub">Two sessions a week is the floor, three is a good week — you, Faisal and Yazan. No named days. The app is your coach: it picks your weights, watches your joints, and moves you up only when you've earned it. Log honest and it adapts.</p>
         <p class="finish__sub" style="margin-top:12px">Your rank isn't a lifetime score — it's your <b>current form</b>: your last eight weeks of training plus the weight you've dropped. Keep both moving to hold it. Stop, and it fades. Your peak stays on record.</p>
         <p class="finish__sub" style="margin-top:12px">Two tabs. <b>Home</b> is your journey — rank, bodyweight, every personal best. <b>Train</b> runs the session set by set, with the form video a tap away.</p>
         <div class="finish__actions"><button class="btn btn--solid" id="ob-go">Begin</button></div>
@@ -923,9 +965,9 @@
         </div>
         <p class="feel__note">Scales every rest timer. Standard is Marcus's default.</p>
       </div>
-      <div class="section"><p class="section__title">Training-day reminder</p>
+      <div class="section"><p class="section__title">Nudge when the gap opens</p>
         <button class="feel__opt ${store.remind ? "is-sel" : ""}" id="remind-toggle" style="width:auto;padding:11px 20px;margin-top:12px">${store.remind ? "On" : "Off"}</button>
-        <p class="feel__note">iOS can't wake a web app in the background yet, so this pings you when you open the app on a training day. A true morning alert needs a server — on the roadmap.</p>
+        <p class="feel__note">No fixed days — this pings you when you open the app and it's been ${DUE_GAP_DAYS}+ days since your last session. iOS can't wake a web app in the background yet; a true morning alert needs a server, on the roadmap.</p>
       </div>
       <div class="section"><p class="section__title">How Cairn works</p>
         <p class="feel__note" style="margin-top:10px;line-height:1.6">Your rank is your <b>current form</b> — your last eight weeks of training plus the weight you've dropped. Keep both moving to hold it; stop and it fades, but your peak stays on record. Each logged set is 10 points, a personal best 40, every kilo lost 100, and other movement — runs, sport, yoga, walks — 2 a minute. Strength is the only place personal bests live.</p>
@@ -1299,7 +1341,7 @@
     const inCount = session.crew ? CREW.filter(c => session.crew[c]).length : 0;
     const crewLine = inCount === 2 ? "All three of you showed up." : inCount === 1 ? `${CREW.find(c => session.crew[c])} showed up with you.` : "Solo today — still counts.";
     const fwd = d.next ? `${Math.max(0, d.next.min - d.points)} points to ${d.next.n}` : "Apex reached";
-    const weekLine = d.thisWeek >= 3 ? "Full week — three of three." : `${d.thisWeek} of 3 this week.`;
+    const weekLine = d.thisWeek >= 3 ? "Three this week — that's a good week." : d.thisWeek === 2 ? "Two this week — floor cleared." : `${d.thisWeek} this week.`;
     const nextFocus = DAY_SHORT[ROTATION[(ROTATION.indexOf(day) + 1) % ROTATION.length]] || "your next session";
     // 1.7b — the week-6 summit: a quiet, one-time milestone reckoning in the same editorial voice
     const summitBlock = view.summit ? `
@@ -1312,13 +1354,13 @@
           <div><div class="v">${d.prCount}</div><div class="u">Personal bests</div></div>
           <div><div class="v">${d.cur.n}</div><div class="u">Rank reached</div></div>
         </div>
-        <p class="finish__sub" style="margin-top:12px">Phase 1 is behind you. The climb keeps going — same rhythm, a deload every fourth week — until Marcus writes Phase 2.</p>` : "";
+        <p class="finish__sub" style="margin-top:12px">Six weeks in and still here. The climb keeps going — same rhythm, a deload every fourth week.</p>` : "";
 
     screen.innerHTML = `
       <div class="finish">
         <img class="brandmark" src="icons/cairn-outline.png" alt="" />
         <p class="finish__k">${prog.title.split(" — ")[0]}</p>
-        <h1 class="finish__h">${view.summit ? "Phase 1, done." : "Done."}</h1>
+        <h1 class="finish__h">${view.summit ? "Six weeks, done." : "Done."}</h1>
         <p class="finish__sub">${sets} sets logged. ${crewLine}</p>
         <p class="finish__sub" style="margin-top:6px">${weekLine} Next up, ${nextFocus} — ${fwd}.</p>
         ${summitBlock}
@@ -1364,8 +1406,9 @@
   // 1.7a — no longer capped at 6; after week 6 the cycle rolls on (deload every 4th week).
   function programWeek() { if (!store.started) return 1; const d = Math.floor((Date.now() - new Date(store.started).getTime()) / 86400000); return Math.max(1, Math.floor(d / 7) + 1); }
   function isDeloadWeek(w) { return (+w > 0) && (+w % 4 === 0); }   // weeks 4, 8, 12 … tendons catch up
-  function phaseName() { return programWeek() <= 6 ? "Phase 1" : "Phase 1+"; }
-  function progWeekLabel() { const w = programWeek(); return w <= 6 ? `Week ${w} of 6` : `Week ${w}`; }
+  // Phase 2 has no end date — it runs until the shoulder is clean and the lifts have somewhere to go.
+  function phaseName() { return "Phase 2"; }
+  function progWeekLabel() { return `Week ${programWeek()}`; }
   function startWeight(exId, ex) { return (typeof STARTING_WEIGHTS !== "undefined" && STARTING_WEIGHTS[exId]) || parseTargetKg(ex.target) || 0; }
   function stepFor(exId) { return STEP[exId] != null ? STEP[exId] : 2.5; }
   function exHistory(exId) {
@@ -1388,6 +1431,17 @@
     // most recent history entry before `last` that satisfies pred (walk backwards)
     const priorEntry = (pred) => { for (let i = hist.length - 2; i >= 0; i--) if (pred(hist[i])) return hist[i]; return null; };
     if (feel === "joints") return { weight: round25(base * 0.8), reps: Tmin, reason: R.joints, feelerPct: 0.5 };
+    // 4.8 — layoff re-entry, and it outranks every resume branch below. He trains on no fixed
+    // schedule, so gaps are normal, not failures. Tendon and connective tissue detrain faster than
+    // the muscle's willingness to push — and his genotype is already HIGH soft-tissue risk. Two
+    // weeks off THIS lift = come back at 80%. The engine climbs it back inside two sessions.
+    if (last && Math.floor((Date.now() - new Date(last.date).getTime()) / 86400000) >= 14) {
+      // resume from the real working weight, not from a joints-day or deload-week cut — otherwise
+      // we'd stack two reductions on top of each other and he'd be lifting nothing.
+      const clean = (last.feel === "joints" || isDeloadWeek(last.week))
+        ? priorEntry(h => h.feel !== "joints" && !isDeloadWeek(h.week)) : null;
+      return { weight: round25((clean ? clean.weight : base) * 0.8), reps: Tmin, reason: R.layoff, feelerPct: 0.5 };
+    }
     // 1.5 — coming OFF a joints day: resume the pre-joints weight, don't stack another 20% cut
     if (last && last.feel === "joints") {
       const resume = priorEntry(h => h.feel !== "joints");
@@ -1568,26 +1622,70 @@
   function fmtN(n) { n = parseFloat(n) || 0; return n % 1 === 0 ? String(n) : n.toFixed(1); }
   function fmtVol(n) { n = Math.round(n || 0); return n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n); }
   function fmtDate(iso) { try { return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (e) { return ""; } }
+  // ---- local-date helpers (never go through UTC: Qatar is +3, so an ISO round-trip loses a day) ----
+  const pad2 = (n) => (n < 10 ? "0" : "") + n;
+  function ymdLocal(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+  // Midday, so a stored timestamp can't drift across a date boundary in any timezone.
+  function dateFromYmd(s) {
+    const p = String(s).split("-").map(Number);
+    if (p.length !== 3 || p.some(isNaN)) return new Date();
+    const now = new Date();
+    if (s === ymdLocal(now)) return now;   // today keeps the real clock time
+    return new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
+  }
+  function dayLabel(s) {
+    const now = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
+    if (s === ymdLocal(now)) return "Today";
+    if (s === ymdLocal(y)) return "Yesterday";
+    const d = dateFromYmd(s);
+    return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  }
 
   // ---------- tabs ----------
   tabbar.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
-    const t = b.dataset.tab;
-    if (t === "train") { view = { name: "train" }; render(); }   // preview the active-or-planned session; no phantom "current"
-    else { view = { name: "home" }; render(); }
+    const t = b.dataset.tab, next = t === "train" ? "train" : "home";
+    if (view.name === next) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }   // tap the active tab to scroll home
+    scrollMem.set(viewKey(view), window.scrollY || window.pageYOffset || 0);
+    buzz(10); navDir = "flat";
+    view = { name: next };   // preview the active-or-planned session; no phantom "current"
+    render();
   }));
+
+  // 4.8 — edge swipe to go back, the way a native app does. Left 28px of the screen, horizontal
+  // intent only, so it can't fight a vertical scroll or a swipe inside a row.
+  (() => {
+    let sx = 0, sy = 0, live = false;
+    const EDGE = 28, TRIGGER = 60;
+    document.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) { live = false; return; }
+      const t = e.touches[0];
+      // never from a tab root (nothing of ours to pop) and never mid-session
+      live = t.clientX <= EDGE && view.name !== "home" && view.name !== "train" && view.name !== "guided";
+      sx = t.clientX; sy = t.clientY;
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (!live || e.touches.length !== 1) return;
+      const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dy) > Math.abs(dx)) { live = false; return; }   // it's a scroll, let it go
+      if (dx > TRIGGER) { live = false; buzz(12); history.back(); }
+    }, { passive: true });
+    document.addEventListener("touchend", () => { live = false; }, { passive: true });
+  })();
 
   // ---------- boot ----------
   history.replaceState({ v: "home" }, "");
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 2.2 — ask to keep storage from eviction
   if (!store.onboarded && Object.keys(store.sessions || {}).length === 0) renderOnboard(); else render();
   try {
-    if (store.remind && "Notification" in window && Notification.permission === "granted" && isTrainingDay() && !trainedToday()) {
+    if (store.remind && "Notification" in window && Notification.permission === "granted" && isTrainingDue() && !trainedToday()) {
       // 2.6 — iOS has no window `new Notification()`; go through the service worker registration
-      const body = "You, Faisal and Yazan. Let's go.";
+      const gap = daysSinceLastSession();
+      const title = gap === Infinity ? "First one's waiting" : `${gap} days since the last one`;
+      const body = "Three moves is a session. You, Faisal and Yazan. Let's go.";
       if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-        navigator.serviceWorker.ready.then((r) => r.showNotification("Training day", { body })).catch(() => {});
+        navigator.serviceWorker.ready.then((r) => r.showNotification(title, { body })).catch(() => {});
       } else if ("Notification" in window) {
-        new Notification("Training day", { body });
+        new Notification(title, { body });
       }
     }
   } catch (e) {}

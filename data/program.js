@@ -1,10 +1,30 @@
-// Marcus's Phase 1 Program — Weeks 1-6
-// Loading rule: every set leaves 4 reps in the tank. RPE 6.
-// Hard rules: no barbell back squat / deadlift / overhead press in Phase 1.
-// Joint pain (sharp, not muscle burn) = stop, swap, log it.
-// Library expanded 2026-07-07 for swap coverage across varied gyms (Privilee). Machine/DB/cable-safe;
-// barbell bench + row available as swaps; NO barbell back squat. New exercises use a YouTube-search
-// video fallback (no fabricated video IDs) — `video: ""` renders a "Search YouTube" button.
+// Marcus's Phase 2 Program — machine-first, full body (2026-08-14)
+//
+// WHY THIS REPLACED THE LOWER/UPPER/HINGE SPLIT:
+//   Abdulla trains on no fixed days and swimming holds most of his slots. On a split, a week with
+//   one gym visit trains half the body. Every session here is FULL BODY — one visit hits legs,
+//   a push and a pull, however often he shows up.
+//
+// LOADING RULE: reps are deliberately HIGH (12-15). Muscle grows anywhere from ~5-30 reps when the
+//   set is taken near failure, and a 15-rep load puts a fraction of the strain through tendons that
+//   a 6-rep load does. His DNA panel flags HIGH soft-tissue-injury risk (COL1A1/GDF5/COL5A1), so
+//   high-rep/low-load is the one lever that costs nothing and buys everything. Leave 1-2 in the tank.
+//
+// HARD RULES:
+//   - NOTHING OVERHEAD. `db_shoulder_press` is PARKED — the Cairn log proved it is the shoulder
+//     culprit (2026-07-07: 10kg x 12 easy -> 2026-07-23: failed 5kg x 4, session abandoned).
+//     `lateral_raise` / `cable_lateral_raise` PARKED until the shoulder is clean for a month.
+//     All three stay in the library but are unreachable — no program day and no swap list points
+//     at them. Do not re-add without Marcus.
+//   - Machine / chest-supported / cable only in the anchors. No barbell squat, deadlift or press.
+//   - Horizontal chest work is FINE (incline press was completed clean on the same day the overhead
+//     press failed) — it is *overhead* pressing that is out, not pressing.
+//   - Rows, pulldowns and face pulls are therapeutic here, not just back work: they balance a
+//     shoulder that has been over-pressed. They stay in every session.
+//   - Joint pain (sharp, not muscle burn) = stop, swap, log it.
+//
+// Library expanded 2026-07-07 for swap coverage across varied gyms (Privilee). New exercises use a
+// YouTube-search video fallback (no fabricated video IDs) — `video: ""` renders a "Search YouTube" button.
 
 const EXERCISE_LIBRARY = {
   // ===== Squat / knee-dominant =====
@@ -69,6 +89,12 @@ const EXERCISE_LIBRARY = {
     cue: "Upper back on the bench, weight over the hips (pad it). Drive through the heels, squeeze the glutes hard at the top, ribs down and chin tucked. Lower under control.",
     video: "", videoTitle: "",
     swaps: ["db_rdl", "good_morning", "back_extension"]
+  },
+  hip_abduction: {
+    name: "Hip Abduction (Machine)",
+    cue: "Sit tall, pads on the outside of the knees. Push the knees apart, pause a beat at the widest point, return slow. This is glute medius — it stabilises the knee and helps a flat foot track straight.",
+    video: "", videoTitle: "",
+    swaps: ["hip_thrust", "back_extension", "seated_leg_curl"]
   },
 
   // ===== Horizontal push =====
@@ -304,60 +330,75 @@ const EXERCISE_LIBRARY = {
   }
 };
 
-// PROGRAM v2 (2026-07-05): each day = 4 fixed ANCHORS (two superset pairs, ss A/B — the progression drivers)
-// + 2 ACCESSORIES drawn from a per-day pool that ROTATES weekly (ss C — the novelty slot). 6 moves/session, ~45 min.
-// Anchors within a pair share equal set counts. Bike/cardio moved out — log it via the Movement feature instead.
+// PROGRAM v3 (2026-08-14) — MACHINE-FIRST FULL BODY.
+//
+// THE SPINE is identical in all three variants: leg press + chest press (superset A), leg curl +
+// machine row (superset B), lat pulldown (solo). Five movements, every session, no decisions —
+// that is the ADHD-compatible part and the promise that one visit trains the whole body.
+// Only the ROTATING FINISHERS differ between variants, which is where the novelty lives.
+//
+// Reps are written as the TOP of the range on purpose. The engine reads the first number as the
+// target T (Tmin = T-2), so "15" means "work between 13 and 15, and when all sets hit 15 clean we
+// add weight." That is double progression, and it keeps the load light while the reps climb.
+//
+// NOTE on the keys: monday/wednesday/saturday are legacy SLOT IDs, not calendar days. Nothing in
+// this system may assign Abdulla a weekday — he trains when he trains. The UI never shows them
+// (see DAY_SHORT in app.js). Kept as-is so stored session history keeps resolving.
+//
+// Anchors within a superset pair share equal set counts. Accessories are drawn 2-at-a-time from the
+// per-variant pool and rotate weekly (ss C). 7 moves/session, ~45 min with the supersets.
 const PROGRAM = {
   monday: {
-    title: "Lower — Legs & full body",
-    subtitle: "Two superset pairs + a rotating finisher.",
+    title: "Full body — Arms finish",
+    subtitle: "The five, then arms.",
     anchors: [
-      { id: "goblet_squat", sets: 3, reps: "8-10", target: "Sit between the hips, drive through the whole foot. Leave 2-3 in the tank.", ss: "A" },
-      { id: "db_bench_press", sets: 3, reps: "8-10", target: "Lower to nipple line, press up and slightly together.", ss: "A" },
-      { id: "leg_press", sets: 3, reps: "12", target: "A weight you could do 20 with — stop at 12. Don't lock out.", ss: "B" },
-      { id: "seated_cable_row", sets: 3, reps: "10", target: "Pull to the lower ribs, squeeze the blades.", ss: "B" }
+      { id: "leg_press", sets: 3, reps: "15", target: "Feet mid-platform. Stop short of lockout — keep the tension on the quads, not the knee joint.", ss: "A" },
+      { id: "machine_chest_press", sets: 3, reps: "12", target: "Set the seat so the handles sit at or BELOW shoulder height. Never above. Control the negative.", ss: "A" },
+      { id: "seated_leg_curl", sets: 3, reps: "15", target: "Curl the heels under, squeeze, and lower over 3 seconds. The slow part is the point.", ss: "B" },
+      { id: "machine_row", sets: 3, reps: "12", target: "Chest pinned to the pad. Drive the elbows back — this one is looking after your shoulder.", ss: "B" },
+      { id: "lat_pulldown", sets: 3, reps: "12", target: "Elbows down toward the ribs, not the bar to the chest. Leave 1-2 in the tank." }
     ],
     accessories: [
-      { id: "calf_raise", sets: 2, reps: "15", target: "Full range, pause 1s at the top." },
-      { id: "suitcase_carry", sets: 2, reps: "20 paces each side", target: "Heavy, one hand. Stand tall — don't lean." },
-      { id: "pallof_press", sets: 2, reps: "8 each side", target: "Resist the twist. 2s hold." },
-      { id: "lateral_raise", sets: 2, reps: "12", target: "Light. Lead with the elbows, pinkies up." }
+      { id: "cable_curl", sets: 2, reps: "15", target: "Elbows pinned, constant tension, slow on the way down." },
+      { id: "tricep_pushdown", sets: 2, reps: "15", target: "Elbows still, push down to lockout." },
+      { id: "hammer_curl", sets: 2, reps: "15", target: "Neutral grip, no swing." },
+      { id: "face_pull", sets: 2, reps: "20", target: "Light. Elbows high and wide, squeeze the rear delts. Shoulder insurance — don't skip it." }
     ],
     accPerWeek: 2
   },
   wednesday: {
-    title: "Upper — Push, pull, arms",
-    subtitle: "Two superset pairs + a rotating arm finisher.",
+    title: "Full body — Calves & core finish",
+    subtitle: "The five, then calves and trunk.",
     anchors: [
-      { id: "incline_db_press", sets: 3, reps: "8-10", target: "30° bench. Press up and slightly in.", ss: "A" },
-      { id: "lat_pulldown", sets: 3, reps: "10", target: "Elbows down toward the ribs, not the bar to the chest.", ss: "A" },
-      { id: "db_shoulder_press", sets: 3, reps: "8", target: "Elbows ~45°, press in a slight arc. Don't lock hard.", ss: "B" },
-      { id: "machine_row", sets: 3, reps: "10", target: "Chest pinned to the pad. Drive the elbows back.", ss: "B" }
+      { id: "leg_press", sets: 3, reps: "15", target: "Feet mid-platform. Stop short of lockout — keep the tension on the quads, not the knee joint.", ss: "A" },
+      { id: "machine_chest_press", sets: 3, reps: "12", target: "Set the seat so the handles sit at or BELOW shoulder height. Never above. Control the negative.", ss: "A" },
+      { id: "seated_leg_curl", sets: 3, reps: "15", target: "Curl the heels under, squeeze, and lower over 3 seconds. The slow part is the point.", ss: "B" },
+      { id: "machine_row", sets: 3, reps: "12", target: "Chest pinned to the pad. Drive the elbows back — this one is looking after your shoulder.", ss: "B" },
+      { id: "lat_pulldown", sets: 3, reps: "12", target: "Elbows down toward the ribs, not the bar to the chest. Leave 1-2 in the tank." }
     ],
     accessories: [
-      { id: "bicep_curl", sets: 2, reps: "12", target: "Elbows pinned, slow on the way down." },
-      { id: "tricep_pushdown", sets: 2, reps: "12", target: "Elbows still, push down to lockout." },
-      { id: "hammer_curl", sets: 2, reps: "12", target: "Neutral grip, no swing." },
-      { id: "cable_curl", sets: 2, reps: "12", target: "Constant tension, full range." },
-      { id: "overhead_tricep_extension", sets: 2, reps: "12", target: "Elbows by the ears, full stretch." },
-      { id: "lateral_raise", sets: 2, reps: "12", target: "Light. Lead with the elbows." }
+      { id: "calf_raise", sets: 2, reps: "20", target: "Full range, heels low, pause 1s at the top. Brace the arch — flat feet." },
+      { id: "pallof_press", sets: 2, reps: "10 each side", target: "Resist the twist. 2s hold." },
+      { id: "seated_calf_raise", sets: 2, reps: "20", target: "Heels drop low for the stretch, pause 1s at the top." },
+      { id: "suitcase_carry", sets: 2, reps: "20 paces each side", target: "One hand, stand tall. Don't lean toward the weight — that's the whole exercise." }
     ],
     accPerWeek: 2
   },
   saturday: {
-    title: "Hinge — Hips & core",
-    subtitle: "Two superset pairs + a rotating finisher.",
+    title: "Full body — Posture & hips finish",
+    subtitle: "The five, then shoulders and hips.",
     anchors: [
-      { id: "db_rdl", sets: 3, reps: "10", target: "Hips back, DBs slide down the thighs, flat back. Feel the hamstrings.", ss: "A" },
-      { id: "db_bench_press", sets: 3, reps: "10", target: "Flat bench, controlled.", ss: "A" },
-      { id: "goblet_squat", sets: 3, reps: "10", target: "Same load as your other days.", ss: "B" },
-      { id: "lat_pulldown", sets: 3, reps: "10", target: "Leave 2-3 in the tank.", ss: "B" }
+      { id: "leg_press", sets: 3, reps: "15", target: "Feet mid-platform. Stop short of lockout — keep the tension on the quads, not the knee joint.", ss: "A" },
+      { id: "machine_chest_press", sets: 3, reps: "12", target: "Set the seat so the handles sit at or BELOW shoulder height. Never above. Control the negative.", ss: "A" },
+      { id: "seated_leg_curl", sets: 3, reps: "15", target: "Curl the heels under, squeeze, and lower over 3 seconds. The slow part is the point.", ss: "B" },
+      { id: "machine_row", sets: 3, reps: "12", target: "Chest pinned to the pad. Drive the elbows back — this one is looking after your shoulder.", ss: "B" },
+      { id: "lat_pulldown", sets: 3, reps: "12", target: "Elbows down toward the ribs, not the bar to the chest. Leave 1-2 in the tank." }
     ],
     accessories: [
-      { id: "pallof_press", sets: 2, reps: "8 each side", target: "Resist the twist. 2s hold." },
-      { id: "calf_raise", sets: 2, reps: "15", target: "Full range, pause at the top." },
-      { id: "good_morning", sets: 2, reps: "10", target: "Light. Hinge, flat back, feel the hamstrings." },
-      { id: "suitcase_carry", sets: 2, reps: "20 paces each side", target: "Heavy, one hand. Stand tall." }
+      { id: "face_pull", sets: 2, reps: "20", target: "Light. Elbows high and wide, squeeze the rear delts. Shoulder insurance — don't skip it." },
+      { id: "hip_abduction", sets: 2, reps: "20", target: "Push the knees apart, pause at the widest point. Helps the knees and the flat feet." },
+      { id: "leg_extension", sets: 2, reps: "15", target: "Squeeze at the top, lower slow. Stop short of any knee pinch." },
+      { id: "calf_raise", sets: 2, reps: "20", target: "Full range, pause 1s at the top. Brace the arch." }
     ],
     accPerWeek: 2
   }
@@ -386,8 +427,8 @@ const FEEL_OPTIONS = [
 // A floor to adjust up from, not a prescription — tune per how it feels.
 const STARTING_WEIGHTS = {
   goblet_squat: 8, leg_press: 40, hack_squat: 40, leg_extension: 25, wall_sit: 0,
-  db_rdl: 6, good_morning: 6, seated_leg_curl: 25, back_extension: 0, hip_thrust: 40,
-  db_bench_press: 10, incline_db_press: 8, machine_chest_press: 20, barbell_bench_press: 30, pec_deck: 25, pushup: 0,
+  db_rdl: 6, good_morning: 6, seated_leg_curl: 25, back_extension: 0, hip_thrust: 40, hip_abduction: 25,
+  db_bench_press: 10, incline_db_press: 8, machine_chest_press: 25, barbell_bench_press: 30, pec_deck: 25, pushup: 0,
   db_shoulder_press: 6, machine_shoulder_press: 15, arnold_press: 6, lateral_raise: 4, cable_lateral_raise: 5,
   seated_cable_row: 25, machine_row: 25, one_arm_db_row: 12, t_bar_row: 20, barbell_row: 30, face_pull: 15,
   lat_pulldown: 25, assisted_pullup: 25, neutral_grip_pulldown: 30, pullup: 0, chinup: 0,

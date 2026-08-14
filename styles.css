@@ -49,6 +49,33 @@ input{font-family:inherit}
 .fade{animation:fade .34s cubic-bezier(.2,.7,.2,1)}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
+/* 4.8 — screen transitions carry direction. Forward comes in from the right, back slides out of the
+   left, a tab switch just lifts. Shorter than the old 340ms fade: this is a tool, not a slideshow. */
+.nav-fwd{animation:navFwd .26s cubic-bezier(.22,.72,.2,1)}
+.nav-back{animation:navBack .22s cubic-bezier(.22,.72,.2,1)}
+.nav-flat{animation:navFlat .18s cubic-bezier(.2,.7,.2,1)}
+@keyframes navFwd{from{opacity:0;transform:translate3d(22px,0,0)}to{opacity:1;transform:none}}
+@keyframes navBack{from{opacity:0;transform:translate3d(-18px,0,0)}to{opacity:1;transform:none}}
+@keyframes navFlat{from{opacity:0;transform:translate3d(0,6px,0)}to{opacity:1;transform:none}}
+/* date field — native picker underneath, readable label on top ("Today" / "Yesterday" / "Sat 9 Aug") */
+.datefield{
+  position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:12px 14px;min-height:46px;
+  border:1px solid var(--line);border-radius:14px;
+  background:rgba(255,255,255,.03);
+  font-size:15px;cursor:pointer;transition:border-color .18s,background .18s;
+}
+.datefield:active{background:rgba(255,255,255,.07);border-color:var(--acc)}
+.datefield__l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.datefield__c{opacity:.45;font-size:12px;flex:0 0 auto}
+/* the real input sits invisible over the whole field so a tap anywhere opens the native picker.
+   16px font is deliberate — anything smaller and iOS zooms the page on focus. */
+.datefield input[type=date]{
+  position:absolute;inset:0;width:100%;height:100%;
+  opacity:0;border:none;background:none;font-size:16px;
+  -webkit-appearance:none;appearance:none;cursor:pointer;
+}
+
 /* ---------- tab bar ---------- */
 .tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
@@ -460,6 +487,21 @@ img,svg,iframe{max-width:100%}
 /* reduced motion — Cairn animates fade/meter/underline; honour the OS setting */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
-  .screen.fade{animation:none}
+  .screen.fade,.screen.nav-fwd,.screen.nav-back,.screen.nav-flat{animation:none}
   .meter__fill{transition:none}
 }
+
+/* ============ Batch 6 — touch feedback ============ */
+/* Everything tappable answers the finger. The app had exactly one :active state (.btn), which is
+   why rows and chips felt like a web page: you pressed them and nothing happened until the screen
+   changed. 90ms is under the threshold where a press reads as lag. */
+.nh-logrow,button.nh-tile,.pick__chip,.feel__opt,.joints__b,.pglink,.gquick__b,.setrow__log,.stepper__b,.back{
+  transition:transform .09s ease,background-color .12s ease,border-color .12s ease,opacity .12s ease;
+}
+.nh-logrow:active,button.nh-tile:active{transform:scale(.985);background:rgba(255,255,255,.045)}
+.pick__chip:active,.feel__opt:active,.joints__b:active,.stepper__b:active{transform:scale(.94);background:rgba(255,255,255,.06)}
+.pglink:active,.gquick__b:active,.back:active{opacity:.55}
+.setrow__log:active{transform:scale(.94)}
+/* a row that can be opened should look like it — the chevron leans in on press */
+.nh-logrow:active .nh-go{transform:translateX(2px)}
+.nh-go{transition:transform .09s ease}
