@@ -202,6 +202,9 @@
   function progFor(day) { const d = PROGRAM[day]; if (!d) return null; return { title: d.title, subtitle: d.subtitle, exercises: (d.anchors || []).concat(weekAccessories(day)) }; }
   function allProgExercises(day) { const d = PROGRAM[day] || {}; return (d.anchors || []).concat(d.accessories || []); }
   function ssPartnerIdx(exs, idx) { const g = exs[idx] && exs[idx].ss; if (!g) return -1; for (let j = 0; j < exs.length; j++) if (j !== idx && exs[j] && exs[j].ss === g) return j; return -1; }
+  // an exercise with no ss marker stands alone — never label it as part of a superset
+  function ssLabel(ss) { return ss === "C" ? "Finisher" : ss ? "Superset " + ss : "On its own"; }
+  function ssSize(exs, ss) { return ss ? exs.filter(e => e && e.ss === ss).length : 1; }
 
   // ---------- derivation (pure over store) ----------
   const epley = (w, r) => { w = +w || 0; r = +r || 0; return r > 0 ? w * (1 + r / 30) : w; };
@@ -810,8 +813,10 @@
           const lastStr = last ? "Last: " + last.map(x => `${fmtN(x.weight)}×${x.reps}`).join(", ") : "First time";
           const flagged = session.feel === "joints" && session.joint && (JOINT_LOAD[session.joint] || []).includes(exId);
           const scheme = st.completed ? '<span class="excard__check">done</span>' : schemeLine(ex, st);
-          const _groupStart = i === 0 || (prog.exercises[i - 1] || {}).ss !== ex.ss;
-          const _header = _groupStart && ex.ss ? `<p style="margin:20px 2px 7px;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;opacity:.5">${ex.ss === "C" ? "Finisher" : "Superset " + ex.ss} — do the two together, rest after both</p>` : "";
+          const _groupStart = i === 0 || !ex.ss || (prog.exercises[i - 1] || {}).ss !== ex.ss;
+          const _gsize = ssSize(prog.exercises, ex.ss);
+          const _note = _gsize === 2 ? " — do the two together, rest after both" : _gsize > 2 ? " — run them back to back, rest after the round" : "";
+          const _header = _groupStart ? `<p style="margin:20px 2px 7px;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;opacity:.5">${ssLabel(ex.ss)}${_note}</p>` : "";
           return _header + `<button class="excard ${st.completed ? "is-done" : ""}" data-ex="${i}">
             <div class="excard__top"><span class="excard__name">${lib.name}${exId !== ex.id ? ' <span class="sw">swap</span>' : ""}</span><span class="excard__scheme">${scheme}</span></div>
             <div class="excard__last">${lastStr}</div>
@@ -1139,7 +1144,7 @@
     const rows = prog.exercises.map((e, i) => {
       const exId = effId(session, i, e); const lib = EXERCISE_LIBRARY[exId] || {};
       const st = session.exercises[exId]; const doneCount = st ? st.sets.filter(s => s.done).length : 0;
-      const complete = doneCount >= e.sets, ssName = e.ss === "C" ? "Finisher" : "Superset " + e.ss, cur = i === guided.exIdx;
+      const complete = doneCount >= e.sets, ssName = ssLabel(e.ss), cur = i === guided.exIdx;
       return `<button class="nh-logrow" data-jump="${i}"${complete ? ' disabled style="opacity:.4"' : ""}><div><div class="lt">${lib.name}${cur ? " · current" : ""}</div><div class="ls">${ssName} · ${complete ? "done" : doneCount + " of " + e.sets + " sets"}</div></div><span class="nh-go">${complete ? "" : "›"}</span></button>`;
     }).join("");
     screen.innerHTML = `
@@ -1176,14 +1181,15 @@
   function renderGuidedWarmup() {
     const { day } = guided; const prog = progFor(day); const { session } = getSession(store, day);
     const exs = prog.exercises, groups = [];
-    exs.forEach((e, i) => { const nm = (EXERCISE_LIBRARY[effId(session, i, e)] || {}).name || ""; const g = groups.find(x => x.ss === e.ss); if (g) g.names.push(nm); else groups.push({ ss: e.ss, names: [nm] }); });
-    const pairList = groups.map(g => `<div style="display:flex;justify-content:space-between;gap:12px;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.08)"><span style="opacity:.5;font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap">${g.ss === "C" ? "Finisher" : "Superset " + g.ss}</span><span style="text-align:right">${g.names.join(" + ")}</span></div>`).join("");
+    exs.forEach((e, i) => { const nm = (EXERCISE_LIBRARY[effId(session, i, e)] || {}).name || ""; const g = e.ss ? groups.find(x => x.ss === e.ss) : null; if (g) g.names.push(nm); else groups.push({ ss: e.ss, names: [nm] }); });
+    const pairCount = groups.filter(g => g.ss && g.ss !== "C").length;
+    const pairList = groups.map(g => `<div style="display:flex;justify-content:space-between;gap:12px;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.08)"><span style="opacity:.5;font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap">${ssLabel(g.ss)}</span><span style="text-align:right">${g.names.join(" + ")}</span></div>`).join("");
     screen.innerHTML = `
       <div class="guided">
         <div class="gbar"><button class="gbar__x" id="gw-exit">Exit</button></div>
         <p class="kicker">${phaseName()} · ${progWeekLabel()}</p>
         <h1 class="gname" style="margin-bottom:4px">${prog.title.split(" — ")[0]}</h1>
-        <p class="gcue" style="opacity:.75">~45 min · ${exs.length} moves in ${groups.length} supersets</p>
+        <p class="gcue" style="opacity:.75">~45 min · ${exs.length} moves · ${pairCount} supersets</p>
         <div class="feel__opts" style="margin-top:14px">${ROTATION.map(dk => `<button class="feel__opt ${dk === guided.day ? "is-sel" : ""}" data-swday="${dk}">${DAY_SHORT[dk]}</button>`).join("")}</div>
 
         <p class="section__title" style="margin-top:24px">How does it feel?</p>
