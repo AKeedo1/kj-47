@@ -92,7 +92,7 @@
   };
 
   // ---------- store ----------
-  const blank = () => ({ schema: 3, started: null, onboarded: false, sessions: {}, current: null, bodyweight: [], bestRankIdx: 0, bwGoal: null, movement: [], summitShown: false });
+  const blank = () => ({ schema: 4, started: null, onboarded: false, sessions: {}, current: null, bodyweight: [], bestRankIdx: 0, bwGoal: null, movement: [], summitShown: false });
   function load() {
     try {
       const r = localStorage.getItem(KEY); const s = r ? JSON.parse(r) : blank(); s.sessions = s.sessions || {};
@@ -112,12 +112,26 @@
   function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { flagStorageFail(); } }
 
   // ---------- schema / storage / escaping / backup helpers (Batch 2) ----------
-  const CURRENT_SCHEMA = 3;
+  const CURRENT_SCHEMA = 4;
+  // Program eras. Sessions are keyed by legacy slot ids (monday/wednesday/saturday) that have outlived
+  // two programs, so a session logged under the old split must keep the old name in history.
+  const PHASE2_START = new Date(2026, 7, 14).getTime();          // 14 Aug 2026, local — Phase 2 (full body) shipped
+  const LEGACY_SHORT = { monday: "Lower", wednesday: "Upper", saturday: "Hinge" };
   function migrate(s) {
     // 3 — rank-curve rebalance (2026-07-14): the old scoring inflated the peak (warm-up ramps counted as PRs, 150/kg).
     // Re-sync bestRankIdx to the honest current tier under the new curve. One-time; the ratchet-up peak resumes after.
     if ((s.schema || 1) < 3) {
       try { s.bestRankIdx = derive(s).tierIdx; } catch (e) {}
+    }
+    // 4 — backfill session labels (2026-08-14). Without this, every July session got relabelled
+    // "Full body A/B/C" by the Phase 2 rename — history rewriting itself.
+    if ((s.schema || 1) < 4) {
+      for (const k in s.sessions || {}) {
+        const ss = s.sessions[k]; if (!ss || ss.label) continue;
+        const t = new Date(ss.date).getTime();
+        const map = (isNaN(t) || t < PHASE2_START) ? LEGACY_SHORT : DAY_SHORT;
+        ss.label = map[ss.day] || ss.day;
+      }
     }
     s.schema = CURRENT_SCHEMA;
     return s;
@@ -156,7 +170,9 @@
     if (cur && cur.day === day && !cur.completedAt) return { key: s.current, session: cur };
     const k = dateKey(day);
     if (!s.sessions[k]) {
-      s.sessions[k] = { day, date: new Date().toISOString(), week: programWeek(), feel: null, joint: null, crew: { Faisal: false, Yazan: false }, swaps: {}, exercises: {}, completedAt: null };
+      // stamp the program label at creation (5.2) — history must show what you actually trained,
+      // not whatever the slot happens to be called after the next program rewrite
+      s.sessions[k] = { day, label: DAY_SHORT[day] || day, date: new Date().toISOString(), week: programWeek(), feel: null, joint: null, crew: { Faisal: false, Yazan: false }, swaps: {}, exercises: {}, completedAt: null };
       // NOT saved here — a mere preview shouldn't persist a session; it's saved once a set is actually logged (persist/startSession)
     }
     return { key: k, session: s.sessions[k] };
@@ -176,6 +192,14 @@
   // Keys are legacy slot IDs, NOT calendar days — never show them to the user. See data/program.js.
   const ROTATION = ["monday", "wednesday", "saturday"];
   const DAY_SHORT = { monday: "Full body A", wednesday: "Full body B", saturday: "Full body C" };
+  // History shows the program that was actually run. Sessions logged from now on carry their own
+  // .label; older ones are named by the era their date falls in (see PHASE2_START / LEGACY_SHORT).
+  function sessLabelFor(day, date) {
+    if (!day) return "";
+    const t = new Date(date).getTime();
+    return ((isNaN(t) || t < PHASE2_START) ? LEGACY_SHORT : DAY_SHORT)[day] || day;
+  }
+  function sessLabel(se) { return (se && se.label) || sessLabelFor(se && se.day, se && se.date) || (se && se.day) || ""; }
   let dayPick = null; // transient: the session chosen on the start card, overrides the rotation default
   function lastCompletedDay() {
     const done = Object.values(store.sessions || {}).filter(isDone)
@@ -666,7 +690,7 @@
         ${(function () {
           const done = Object.entries(store.sessions || {}).filter(e => isDone(e[1])).sort((a, b) => new Date(b[1].date) - new Date(a[1].date)).slice(0, 6);
           if (!done.length) return `<p class="nh-showline" style="opacity:.55">Logged workouts appear here — tap one to edit its sets or delete it.</p>`;
-          return done.map(e => { const s = e[1]; const n = Object.values(s.exercises || {}).filter(x => (x.sets || []).some(y => y.done)).length; return `<button class="nh-logrow" data-sess="${e[0]}"><div><div class="lt">${DAY_SHORT[s.day] || s.day}</div><div class="ls">${fmtDate(s.date)} · ${n} exercise${n === 1 ? "" : "s"} · tap to edit or delete</div></div><span class="nh-go">›</span></button>`; }).join("");
+          return done.map(e => { const s = e[1]; const n = Object.values(s.exercises || {}).filter(x => (x.sets || []).some(y => y.done)).length; return `<button class="nh-logrow" data-sess="${e[0]}"><div><div class="lt">${esc(sessLabel(s))}</div><div class="ls">${fmtDate(s.date)} · ${n} exercise${n === 1 ? "" : "s"} · tap to edit or delete</div></div><span class="nh-go">›</span></button>`; }).join("");
         })()}
       </div>
 
@@ -855,7 +879,7 @@
       const e = se.exercises && se.exercises[exId]; if (!e || !e.sets) return;
       const done = e.sets.filter(s => s.done); if (!done.length) return;
       const top = done.reduce((a, b) => epley(b.weight, b.reps) >= epley(a.weight, a.reps) ? b : a);
-      out.push({ date: se.date, day: se.day, sets: done.map(s => ({ weight: +s.weight || 0, reps: +s.reps || 0 })), topW: +top.weight || 0, topR: +top.reps || 0, e1rm: epley(top.weight, top.reps) });
+      out.push({ date: se.date, day: se.day, label: se.label, sets: done.map(s => ({ weight: +s.weight || 0, reps: +s.reps || 0 })), topW: +top.weight || 0, topR: +top.reps || 0, e1rm: epley(top.weight, top.reps) });
     });
     out.sort((a, b) => new Date(a.date) - new Date(b.date));
     return out;
@@ -890,7 +914,7 @@
       </div>
       ${p.reason ? `<p class="coach">${p.reason}</p>` : ""}
       ${s.length ? `<div class="section"><div class="section__head"><span class="section__title">Every session</span><span class="section__aside">${s.length}</span></div>
-        <div class="hist">${s.slice().reverse().map(x => `<div class="hist__row" style="cursor:default"><span class="hist__day">${DAY_SHORT[x.day] || fmtDate(x.date)}</span><span class="hist__meta">${fmtDate(x.date)} · ${x.sets.map(z => `${fmtN(z.weight)}×${z.reps}`).join(", ")}</span></div>`).join("")}</div>
+        <div class="hist">${s.slice().reverse().map(x => `<div class="hist__row" style="cursor:default"><span class="hist__day">${esc(x.label || sessLabelFor(x.day, x.date) || fmtDate(x.date))}</span><span class="hist__meta">${fmtDate(x.date)} · ${x.sets.map(z => `${fmtN(z.weight)}×${z.reps}`).join(", ")}</span></div>`).join("")}</div>
       </div>` : ""}
     `;
     document.getElementById("pg-back").addEventListener("click", () => history.back());
@@ -927,7 +951,7 @@
     screen.innerHTML = `
       <button class="back" id="se-back">Back</button>
       <p class="exhead__idx">Edit session</p>
-      <h1 class="exhead__name">${(prog.title || se.day).split(" — ")[0]}</h1>
+      <h1 class="exhead__name">${esc(sessLabel(se))}</h1>
       <p class="shead__sub">${fmtDate(se.date)}${se.completedAt ? " · complete" : " · in progress"}</p>
       <textarea class="note" id="se-note" placeholder="How did it go?">${esc(se.note)}</textarea>
       ${exIds.length ? exIds.map(exId => { const lib = EXERCISE_LIBRARY[exId] || { name: exId }; return `<div class="section"><p class="edit__ex">${lib.name}</p><div class="logger" data-se-ex="${exId}"></div></div>`; }).join("") : `<p class="muted" style="margin-top:20px">Nothing logged in this session.</p>`}
