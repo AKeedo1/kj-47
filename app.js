@@ -44,7 +44,10 @@
     const list = drills.map(d => `<li>${d}</li>`).join("");
     return `<p class="warm__aero">${aero}</p><ul class="warm__list">${list}</ul><p class="warm__cue">${WARMUP.flatfeet}</p>${cue ? `<p class="warm__cue" style="color:var(--acc)">${cue}</p>` : ""}`;
   }
-  const CREW = ["Faisal", "Yazan"];
+  // Who you trained with: one pick per session. Old sessions logged with named crew still count as company.
+  const WITH_OPTS = [{ id: "alone", label: "Alone" }, { id: "pt", label: "PT" }, { id: "friend", label: "With a friend" }];
+  function hasCompany(se) { return !!se && (se.with === "pt" || se.with === "friend" || !!(se.crew && Object.values(se.crew).some(Boolean))); }
+  function withChips(session) { return WITH_OPTS.map(o => `<button class="crew__chip ${session.with === o.id ? "is-in" : ""}" data-with="${o.id}">${o.label}</button>`).join(""); }
   const MOVE_TYPES = ["Run", "Walk", "Cycle", "Swim", "Sport", "Yoga", "Mobility", "Class", "Other"];
   // Standing / no-floor mobility follow-alongs (verified embeddable YouTube IDs)
   const MOBILITY = [
@@ -172,7 +175,7 @@
     if (!s.sessions[k]) {
       // stamp the program label at creation (5.2) — history must show what you actually trained,
       // not whatever the slot happens to be called after the next program rewrite
-      s.sessions[k] = { day, label: DAY_SHORT[day] || day, date: new Date().toISOString(), week: programWeek(), feel: null, joint: null, crew: { Faisal: false, Yazan: false }, swaps: {}, exercises: {}, completedAt: null };
+      s.sessions[k] = { day, label: DAY_SHORT[day] || day, date: new Date().toISOString(), week: programWeek(), feel: null, joint: null, with: null, swaps: {}, exercises: {}, completedAt: null };
       // NOT saved here — a mere preview shouldn't persist a session; it's saved once a set is actually logged (persist/startSession)
     }
     return { key: k, session: s.sessions[k] };
@@ -310,7 +313,7 @@
       trainingPoints, strengthPoints, movePoints, conditionPoints, kgLost, tierIdx: ti, cur, next, frac,
       moveThisWeek, moveTotal: (s.movement || []).length,
       weeks, thisWeek, thisMonth, prs, prMax, history: sessionStats.slice().reverse(),
-      crewSessions: all.filter(se => se.crew && (se.crew.Faisal || se.crew.Yazan)).length };
+      crewSessions: all.filter(hasCompany).length };
   }
 
   function lastPerformance(s, exId) {
@@ -608,7 +611,7 @@
   function renderHome() {
     const d = derive(store); updateBestRank(d);
     const doneDesc = Object.values(store.sessions || {}).filter(isDone).sort((a, b) => new Date(b.date) - new Date(a.date));
-    let crewStreak = 0; for (const s of doneDesc) { if (s.crew && (s.crew.Faisal || s.crew.Yazan)) crewStreak++; else break; }
+    let crewStreak = 0; for (const s of doneDesc) { if (hasCompany(s)) crewStreak++; else break; }
     const resume = store.current && store.sessions[store.current] && !store.sessions[store.current].completedAt && isDone(store.sessions[store.current]);
     const startDay = resume ? store.sessions[store.current].day : plannedDay();
     const prog = progFor(startDay) || {}; const exCount = (prog.exercises || []).length;
@@ -790,7 +793,7 @@
       if (!confirm("Already done today — start again?")) return;
       let n = 2; const b = dateKey(day); while (store.sessions[b + "__" + n]) n++;
       key = b + "__" + n;
-      store.sessions[key] = { day, date: new Date().toISOString(), week: programWeek(), feel: null, joint: null, crew: { Faisal: false, Yazan: false }, swaps: {}, exercises: {}, completedAt: null };
+      store.sessions[key] = { day, date: new Date().toISOString(), week: programWeek(), feel: null, joint: null, with: null, swaps: {}, exercises: {}, completedAt: null };
     }
     store.current = key; if (!store.started) store.started = new Date().toISOString(); save(store);
     primeAudio();
@@ -829,9 +832,7 @@
 
       <div class="section" style="margin-top:24px">
         <p class="section__title">Who's in</p>
-        <div class="crew">
-          ${CREW.map(c => `<button class="crew__chip ${session.crew[c] ? "is-in" : ""}" data-crew="${c}">${c}<small>${session.crew[c] ? "In" : "Out"}</small></button>`).join("")}
-        </div>
+        <div class="crew">${withChips(session)}</div>
       </div>
 
       <div class="warm"><p class="warm__t">Warm-up first</p>${warmupFor(day, session)}</div>
@@ -872,8 +873,8 @@
     screen.querySelectorAll("[data-joint]").forEach(b => b.addEventListener("click", () => {
       const { session } = getSession(store, day); session.joint = session.joint === b.dataset.joint ? null : b.dataset.joint; save(store); renderTrain();
     }));
-    screen.querySelectorAll("[data-crew]").forEach(b => b.addEventListener("click", () => {
-      const { session } = getSession(store, day); session.crew[b.dataset.crew] = !session.crew[b.dataset.crew]; save(store); renderTrain();
+    screen.querySelectorAll("[data-with]").forEach(b => b.addEventListener("click", () => {
+      const { session } = getSession(store, day); session.with = session.with === b.dataset.with ? null : b.dataset.with; save(store); renderTrain();
     }));
     screen.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => go({ name: "exercise", idx: +b.dataset.ex })));
     document.getElementById("guide-btn").addEventListener("click", startGuided);
@@ -980,7 +981,7 @@
         <img class="brandmark" src="icons/cairn-outline.png" alt="" />
         <p class="finish__k">Cairn</p>
         <h1 class="finish__h">Welcome.</h1>
-        <p class="finish__sub">Two sessions a week is the floor, three is a good week — you, Faisal and Yazan. No named days. The app is your coach: it picks your weights, watches your joints, and moves you up only when you've earned it. Log honest and it adapts.</p>
+        <p class="finish__sub">Two sessions a week is the floor, three is a good week. No named days. The app is your coach: it picks your weights, watches your joints, and moves you up only when you've earned it. Log honest and it adapts.</p>
         <p class="finish__sub" style="margin-top:12px">Your rank isn't a lifetime score — it's your <b>current form</b>: your last eight weeks of training plus the weight you've dropped. Keep both moving to hold it. Stop, and it fades. Your peak stays on record.</p>
         <p class="finish__sub" style="margin-top:12px">Two tabs. <b>Home</b> is your journey — rank, bodyweight, every personal best. <b>Train</b> runs the session set by set, with the form video a tap away.</p>
         <div class="finish__actions"><button class="btn btn--solid" id="ob-go">Begin</button></div>
@@ -1234,7 +1235,7 @@
         <div>${pairList}</div>
 
         <div class="section" style="margin-top:22px"><p class="section__title">Who's in</p>
-          <div class="crew">${CREW.map(c => `<button class="crew__chip ${session.crew[c] ? "is-in" : ""}" data-crew="${c}">${c}<small>${session.crew[c] ? "In" : "Out"}</small></button>`).join("")}</div>
+          <div class="crew">${withChips(session)}</div>
         </div>
 
         <div style="height:100px"></div>
@@ -1247,7 +1248,7 @@
       save(store); renderGuidedWarmup();
     }));
     screen.querySelectorAll("[data-joint]").forEach(b => b.addEventListener("click", () => { session.joint = session.joint === b.dataset.joint ? null : b.dataset.joint; save(store); renderGuidedWarmup(); }));
-    screen.querySelectorAll("[data-crew]").forEach(b => b.addEventListener("click", () => { session.crew[b.dataset.crew] = !session.crew[b.dataset.crew]; save(store); renderGuidedWarmup(); }));
+    screen.querySelectorAll("[data-with]").forEach(b => b.addEventListener("click", () => { session.with = session.with === b.dataset.with ? null : b.dataset.with; save(store); renderGuidedWarmup(); }));
     screen.querySelectorAll("[data-swday]").forEach(b => b.addEventListener("click", () => switchGuidedDay(b.dataset.swday)));
     document.getElementById("gw-start").addEventListener("click", () => { guided.phase = "set"; guided.exIdx = 0; guided.setIdx = 0; renderGuided(); });
     document.getElementById("gw-exit").addEventListener("click", () => exitGuided(true));
@@ -1375,8 +1376,7 @@
     const sets = doneSets(session).length;
     const vol = doneSets(session).reduce((a, s) => a + (+s.weight || 0) * (+s.reps || 0), 0);
     const beforeFrac = (() => { let ti = 0; TIERS.forEach((t, i) => { if (view.before >= t.min) ti = i; }); const c = TIERS[ti], n = TIERS[ti + 1]; return n ? Math.max(0, Math.min(1, (view.before - c.min) / (n.min - c.min))) : 1; })();
-    const inCount = session.crew ? CREW.filter(c => session.crew[c]).length : 0;
-    const crewLine = inCount === 2 ? "All three of you showed up." : inCount === 1 ? `${CREW.find(c => session.crew[c])} showed up with you.` : "Solo today — still counts.";
+    const crewLine = session.with === "pt" ? "Trained with your PT." : session.with === "friend" ? "Trained with a friend." : hasCompany(session) ? "Trained with company." : "Solo today — still counts.";
     const fwd = d.next ? `${Math.max(0, d.next.min - d.points)} points to ${d.next.n}` : "Apex reached";
     const weekLine = d.thisWeek >= 3 ? "Three this week — that's a good week." : d.thisWeek === 2 ? "Two this week — floor cleared." : `${d.thisWeek} this week.`;
     const nextFocus = DAY_SHORT[ROTATION[(ROTATION.indexOf(day) + 1) % ROTATION.length]] || "your next session";
@@ -1718,7 +1718,7 @@
       // 2.6 — iOS has no window `new Notification()`; go through the service worker registration
       const gap = daysSinceLastSession();
       const title = gap === Infinity ? "First one's waiting" : `${gap} days since the last one`;
-      const body = "Three moves is a session. You, Faisal and Yazan. Let's go.";
+      const body = "Three moves is a session. Let's go.";
       if (navigator.serviceWorker && navigator.serviceWorker.ready) {
         navigator.serviceWorker.ready.then((r) => r.showNotification(title, { body })).catch(() => {});
       } else if ("Notification" in window) {

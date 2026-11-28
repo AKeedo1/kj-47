@@ -1,5 +1,5 @@
 // Cairn — service worker. Offline-first for the app shell.
-const CACHE = "cairn-v2-052";
+const CACHE = "cairn-v2-053";
 const ASSETS = [
   "./",
   "./index.html",
