@@ -401,6 +401,25 @@ const PROGRAM = {
       { id: "calf_raise", sets: 2, reps: "20", target: "Full range, pause 1s at the top. Brace the arch." }
     ],
     accPerWeek: 2
+  },
+  // COMEBACK (2026-11-28) — first session back after months off. Not part of the A/B/C rotation:
+  // the app offers it automatically after a 4+ week gap, then hands back to Full body A.
+  // Same five spine machines, 2 sets not 3, no supersets, long rests. Nothing overhead. The goal is
+  // to leave feeling like you could have done twice as much — tendons get the message, soreness doesn't.
+  comeback: {
+    title: "Comeback — Easy first session back",
+    subtitle: "Two easy sets on each machine. Leave with plenty in the tank.",
+    anchors: [
+      { id: "bike_finisher", sets: 1, reps: "8 min easy", target: "Warm-up, not cardio. Easy pace, you can hold a full conversation. Bike, not treadmill — kinder on the knees and ankles." },
+      { id: "leg_press", sets: 2, reps: "12", target: "Light. Feet mid-platform, stop short of lockout. If the knees talk back, shorten the range." },
+      { id: "machine_chest_press", sets: 2, reps: "12", target: "Handles at or BELOW shoulder height. Slow down, smooth up. Never above the shoulder." },
+      { id: "seated_leg_curl", sets: 2, reps: "12", target: "Curl, squeeze, lower over 3 seconds." },
+      { id: "machine_row", sets: 2, reps: "12", target: "Chest on the pad, elbows back. This one looks after the shoulder." },
+      { id: "lat_pulldown", sets: 2, reps: "12", target: "Elbows down toward the ribs. Pull to the chin, not the chest." },
+      { id: "face_pull", sets: 2, reps: "15", target: "Very light. Elbows high and wide. Shoulder insurance." }
+    ],
+    accessories: [],
+    accPerWeek: 0
   }
 };
 

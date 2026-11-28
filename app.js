@@ -191,7 +191,10 @@
   // ---------- session rotation (calendar-independent flexibility) ----------
   // Keys are legacy slot IDs, NOT calendar days — never show them to the user. See data/program.js.
   const ROTATION = ["monday", "wednesday", "saturday"];
-  const DAY_SHORT = { monday: "Full body A", wednesday: "Full body B", saturday: "Full body C" };
+  const DAY_SHORT = { monday: "Full body A", wednesday: "Full body B", saturday: "Full body C", comeback: "Comeback" };
+  // Pickable on the start card, but never part of the A/B/C cycle. After a long gap it is the default.
+  const PICKABLE = ROTATION.concat(PROGRAM.comeback ? ["comeback"] : []);
+  const COMEBACK_GAP_DAYS = 28;
   // History shows the program that was actually run. Sessions logged from now on carry their own
   // .label; older ones are named by the era their date falls in (see PHASE2_START / LEGACY_SHORT).
   function sessLabelFor(day, date) {
@@ -212,7 +215,11 @@
     const i = ROTATION.indexOf(last);
     return i === -1 ? "monday" : ROTATION[(i + 1) % ROTATION.length];
   }
-  function plannedDay() { return dayPick || nextInRotation(); }
+  function plannedDay() {
+    if (dayPick) return dayPick;
+    if (PROGRAM.comeback && daysSinceLastSession() >= COMEBACK_GAP_DAYS && lastCompletedDay()) return "comeback";
+    return nextInRotation();
+  }
 
   // ---------- program assembly: anchors fixed (ss A/B), accessories rotate weekly (ss C) ----------
   function weekFor(day) { const s = store.sessions[dateKey(day)]; return (s && s.week) ? s.week : programWeek(); }
@@ -652,7 +659,7 @@
 
       <div class="nh-sect">
         <div class="nh-shead"><span class="l">Workouts</span><span class="r">tap to view</span></div>
-        ${ROTATION.map(dk => `<button class="nh-logrow" data-day="${dk}"><div><div class="lt">${DAY_SHORT[dk]}${dk === startDay ? " · next" : ""}</div><div class="ls">${(PROGRAM[dk].title.split(" — ")[1] || "").trim()} · ${progFor(dk).exercises.length} moves</div></div><span class="nh-go">›</span></button>`).join("")}
+        ${PICKABLE.map(dk => `<button class="nh-logrow" data-day="${dk}"><div><div class="lt">${DAY_SHORT[dk]}${dk === startDay ? " · next" : ""}</div><div class="ls">${(PROGRAM[dk].title.split(" — ")[1] || "").trim()} · ${progFor(dk).exercises.length} moves</div></div><span class="nh-go">›</span></button>`).join("")}
       </div>
 
       <div class="nh-grid">
@@ -755,7 +762,7 @@
 
       <div class="nh-sect">
         <div class="nh-shead"><span class="l">Workouts</span><span class="r">tap to view</span></div>
-        ${ROTATION.map(dk => `<button class="nh-logrow" data-day="${dk}"><div><div class="lt">${DAY_SHORT[dk]}${dk === day ? " · next" : ""}</div><div class="ls">${(PROGRAM[dk].title.split(" — ")[1] || "").trim()} · ${progFor(dk).exercises.length} moves</div></div><span class="nh-go">›</span></button>`).join("")}
+        ${PICKABLE.map(dk => `<button class="nh-logrow" data-day="${dk}"><div><div class="lt">${DAY_SHORT[dk]}${dk === day ? " · next" : ""}</div><div class="ls">${(PROGRAM[dk].title.split(" — ")[1] || "").trim()} · ${progFor(dk).exercises.length} moves</div></div><span class="nh-go">›</span></button>`).join("")}
       </div>
 
       <div class="nh-sect">
@@ -1214,7 +1221,7 @@
         <p class="kicker">${phaseName()} · ${progWeekLabel()}</p>
         <h1 class="gname" style="margin-bottom:4px">${prog.title.split(" — ")[0]}</h1>
         <p class="gcue" style="opacity:.75">~45 min · ${exs.length} moves · ${pairCount} supersets</p>
-        <div class="feel__opts" style="margin-top:14px">${ROTATION.map(dk => `<button class="feel__opt ${dk === guided.day ? "is-sel" : ""}" data-swday="${dk}">${DAY_SHORT[dk]}</button>`).join("")}</div>
+        <div class="feel__opts" style="margin-top:14px">${PICKABLE.map(dk => `<button class="feel__opt ${dk === guided.day ? "is-sel" : ""}" data-swday="${dk}">${DAY_SHORT[dk]}</button>`).join("")}</div>
 
         <p class="section__title" style="margin-top:24px">How does it feel?</p>
         <div class="feel__opts" id="feel-opts">${FEEL_OPTIONS.map(o => `<button class="feel__opt ${session.feel === o.id ? "is-sel" : ""}" data-feel="${o.id}">${o.label}</button>`).join("")}</div>
